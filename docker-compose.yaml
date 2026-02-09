@@ -1,0 +1,52 @@
+services:
+  ollama:
+    image: ollama/ollama:latest
+    container_name: ollama
+    gpus: all
+    environment:
+      - NVIDIA_VISIBLE_DEVICES=all
+      - NVIDIA_DRIVER_CAPABILITIES=compute,utility
+    ports:
+      - "${OLLAMA_PORT:-11434}:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    restart: unless-stopped
+
+  ollama-webui:
+    image: ghcr.io/open-webui/open-webui:main
+    container_name: ollama-webui
+    depends_on:
+      - ollama
+      - automatic1111
+    environment:
+      - OLLAMA_BASE_URL=http://ollama:11434
+      - ENABLE_IMAGE_GENERATION=true
+      - IMAGE_GENERATION_ENGINE=automatic1111
+      - AUTOMATIC1111_BASE_URL=http://automatic1111:7860
+    ports:
+      - "${WEBUI_PORT:-3000}:8080"
+    volumes:
+      - webui_data:/app/backend/data
+    restart: unless-stopped
+
+  automatic1111:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: automatic1111
+    gpus: all
+    environment:
+      - COMMANDLINE_ARGS=--listen --port 7860 --api --skip-install --models-dir=/opt/stable-diffusion-webui/models
+    ports:
+      - "${A1111_PORT:-7860}:7860"
+    volumes:
+      - auto1111_data:/data
+      - auto1111_output:/opt/stable-diffusion-webui/outputs
+      - ./sd-models:/opt/stable-diffusion-webui/models
+    restart: unless-stopped
+
+volumes:
+  ollama_data:
+  webui_data:
+  auto1111_data:
+  auto1111_output:
